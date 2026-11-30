@@ -63,7 +63,8 @@ INSTALLED_APPS = [
     'drf_spectacular_sidecar',  # sert les assets Swagger/ReDoc localement (pas de CDN)
 
     # Local apps
-    'network'
+    'network',
+    'ai_generator',
 ]
 # permet de remplacer le modèle par défaut par le tien.
 AUTH_USER_MODEL = "network.Utilisateur"

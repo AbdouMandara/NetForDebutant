@@ -247,3 +247,33 @@ CSRF_TRUSTED_ORIGINS = [
 CSRF_COOKIE_SECURE = not DEBUG #Car nous sommes encore en local
 CSRF_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_HTTPONLY = True
+
+
+
+# Tigris Object Storage
+AWS_ACCESS_KEY_ID = env("TIGRIS_ACCESS_KEY_ID")
+AWS_SECRET_ACCESS_KEY = env("TIGRIS_SECRET_ACCESS_KEY")
+
+AWS_STORAGE_BUCKET_NAME = env("TIGRIS_BUCKET_NAME")
+AWS_S3_ENDPOINT_URL = env("TIGRIS_ENDPOINT_URL")
+AWS_S3_REGION_NAME = env("TIGRIS_REGION", default="auto")
+
+AWS_S3_SIGNATURE_VERSION = "s3v4"
+AWS_S3_FILE_OVERWRITE = False
+AWS_DEFAULT_ACL = None
+AWS_QUERYSTRING_AUTH = True
+
+STORAGES = {
+    "default": {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            "location": "documents",
+            "file_overwrite": False,
+            "default_acl": None,
+            "querystring_auth": True,
+        },
+    },
+    "staticfiles": {
+        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+    },
+}

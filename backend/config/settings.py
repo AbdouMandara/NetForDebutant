@@ -24,25 +24,6 @@ ALLOWED_HOSTS = env.list(
 )
 
 
-# ==========================================
-# TIGRIS OBJECT STORAGE
-# ==========================================
-
-AWS_ACCESS_KEY_ID = env("TIGRIS_ACCESS_KEY_ID")
-AWS_SECRET_ACCESS_KEY = env("TIGRIS_SECRET_ACCESS_KEY")
-
-AWS_STORAGE_BUCKET_NAME = env("TIGRIS_BUCKET_NAME")
-AWS_S3_ENDPOINT_URL = env("TIGRIS_ENDPOINT_URL")
-AWS_S3_REGION_NAME = env("TIGRIS_REGION", default="auto")
-
-AWS_S3_SIGNATURE_VERSION = "s3v4"
-AWS_S3_FILE_OVERWRITE = False
-AWS_DEFAULT_ACL = None
-AWS_QUERYSTRING_AUTH = True
-
-AWS_S3_OBJECT_PARAMETERS = {
-    "CacheControl": "max-age=86400",
-}
 # Application definition
 
 INSTALLED_APPS = [
@@ -138,6 +119,9 @@ REST_FRAMEWORK = {
         "auth_login": "5/minute",
         "auth_register": "3/hour",
         "auth_google": "10/minute",
+        # Import de documents : 10 par heure et par utilisateur
+        # (un appel NVIDIA est payant, on limite les relances)
+        "ai_upload": "10/hour",
     },
 }
 
@@ -251,7 +235,12 @@ CSRF_COOKIE_HTTPONLY = True
 
 
 
-# Tigris Object Storage
+# ==========================================
+# TIGRIS OBJECT STORAGE
+# Tous les FileField/ImageField (documents importes, avatars, photos de
+# notions) sont envoyes vers Tigris. PostgreSQL ne conserve que les
+# metadonnees + une reference vers le fichier distant.
+# ==========================================
 AWS_ACCESS_KEY_ID = env("TIGRIS_ACCESS_KEY_ID")
 AWS_SECRET_ACCESS_KEY = env("TIGRIS_SECRET_ACCESS_KEY")
 
@@ -262,7 +251,12 @@ AWS_S3_REGION_NAME = env("TIGRIS_REGION", default="auto")
 AWS_S3_SIGNATURE_VERSION = "s3v4"
 AWS_S3_FILE_OVERWRITE = False
 AWS_DEFAULT_ACL = None
+# URLs signees : un fichier distant n'est lisible que par qui possede le lien.
 AWS_QUERYSTRING_AUTH = True
+
+AWS_S3_OBJECT_PARAMETERS = {
+    "CacheControl": "max-age=86400",
+}
 
 STORAGES = {
     "default": {
@@ -278,3 +272,36 @@ STORAGES = {
         "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
     },
 }
+
+
+# ==========================================
+# CELERY (traitement asynchrone des documents importes)
+# ==========================================
+CELERY_BROKER_URL = env("CELERY_BROKER_URL", default="redis://localhost:6379/0")
+# Les statuts de traitement vivent dans DocumentGeneration : inutile de
+# conserver les resultats des taches cote Redis.
+CELERY_TASK_IGNORE_RESULT = True
+CELERY_TASK_TIME_LIMIT = 15 * 60        # 15 min max par document
+CELERY_TASK_SOFT_TIME_LIMIT = 12 * 60
+# "eager" = la tache s'execute dans le processus appelant, sans Redis.
+# Force dans les tests : ils restent deterministes et sans infrastructure.
+CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", default=False)
+CELERY_TASK_EAGER_PROPAGATES = CELERY_TASK_ALWAYS_EAGER
+
+
+# ==========================================
+# AI GENERATOR (import de documents + generation de contenu)
+# ==========================================
+# Cles API : lues cote serveur uniquement, jamais exposees au frontend.
+NVIDIA_API_KEY = env("NVIDIA_API_KEY", default="")
+NVIDIA_BASE_URL = env(
+    "NVIDIA_BASE_URL",
+    default="https://integrate.api.nvidia.com/v1/chat/completions",
+)
+NVIDIA_MODEL = env("NVIDIA_MODEL", default="meta/llama-3.1-70b-instruct")
+NVIDIA_TIMEOUT = env.int("NVIDIA_TIMEOUT", default=120)
+NVIDIA_MAX_RETRIES = env.int("NVIDIA_MAX_RETRIES", default=3)
+
+# Limites d'import d'un document
+AI_MAX_UPLOAD_MB = env.int("AI_MAX_UPLOAD_MB", default=10)
+AI_MIN_TEXT_CHARS = env.int("AI_MIN_TEXT_CHARS", default=200)
